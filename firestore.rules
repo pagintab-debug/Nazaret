@@ -1,0 +1,713 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'pagintab@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isApprovedMember() {
+      return isAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/members/$(request.auth.uid)).data.status == 'approved'
+      );
+    }
+
+    function isValidKategorial(val) {
+      return val is string && val in ['KAKR', 'PERMATA', 'Moria', 'Mamre', 'Saitun'];
+    }
+
+    function isValidScope(val) {
+      return val is string && val in ['UMUM', 'KAKR', 'PERMATA', 'Moria', 'Mamre', 'Saitun'];
+    }
+
+    function isBoundedString(data, field, maxLen) {
+      return (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidMember(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'kategorial', 'roleLabel', 'status',
+          'bio', 'sectorBlock', 'avatarData', 'birthMonthDay',
+          'postsCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'kategorial', 'roleLabel', 'status',
+          'bio', 'sectorBlock', 'avatarData', 'birthMonthDay',
+          'postsCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+        isValidKategorial(data.kategorial) &&
+        data.roleLabel is string && data.roleLabel.size() <= 60 &&
+        data.status is string && data.status in ['pending', 'approved', 'rejected'] &&
+        isBoundedString(data, 'bio', 240) &&
+        isBoundedString(data, 'sectorBlock', 80) &&
+        isBoundedString(data, 'avatarData', 80000) &&
+        isBoundedString(data, 'birthMonthDay', 10) &&
+        data.postsCount is number && data.postsCount >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateContact(data) {
+      return data.keys().hasAll(['uid', 'email', 'phone', 'fullAddress', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phone', 'fullAddress', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        isBoundedString(data, 'email', 160) &&
+        isBoundedString(data, 'phone', 30) &&
+        isBoundedString(data, 'fullAddress', 200) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+        isBoundedString(data, 'grantedBy', 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPost(data) {
+      return data.keys().hasAll([
+          'authorId', 'authorName', 'authorAvatar', 'authorKategorial',
+          'kategorial', 'category', 'title', 'body', 'mediaId', 'imageUrl',
+          'pinned', 'likesCount', 'commentsCount', 'visibility', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'authorId', 'authorName', 'authorAvatar', 'authorKategorial',
+          'kategorial', 'category', 'title', 'body', 'mediaId', 'imageUrl',
+          'pinned', 'likesCount', 'commentsCount', 'visibility', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.authorId) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        isBoundedString(data, 'authorAvatar', 80000) &&
+        isValidKategorial(data.authorKategorial) &&
+        isValidScope(data.kategorial) &&
+        data.category is string && data.category in ['Pengumuman', 'Kegiatan', 'Renungan', 'Pokok Doa', 'Warta'] &&
+        isBoundedString(data, 'title', 140) &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+        isBoundedString(data, 'mediaId', 128) &&
+        isBoundedString(data, 'imageUrl', 300) &&
+        data.pinned is bool &&
+        data.likesCount is number && data.likesCount >= 0 &&
+        data.commentsCount is number && data.commentsCount >= 0 &&
+        data.visibility == 'public' &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLike(data) {
+      return data.keys().hasAll(['userId', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'createdAt']) &&
+        isValidId(data.userId) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'authorAvatar', 'body', 'createdAt']) &&
+        data.keys().hasOnly(['authorId', 'authorName', 'authorAvatar', 'body', 'createdAt']) &&
+        isValidId(data.authorId) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        isBoundedString(data, 'authorAvatar', 80000) &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 600 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMedia(data) {
+      return data.keys().hasAll(['ownerId', 'mimeType', 'dataUrl', 'width', 'height', 'createdAt']) &&
+        data.keys().hasOnly(['ownerId', 'mimeType', 'dataUrl', 'width', 'height', 'createdAt']) &&
+        isValidId(data.ownerId) &&
+        data.mimeType is string && data.mimeType in ['image/jpeg', 'image/png', 'image/webp'] &&
+        data.dataUrl is string && data.dataUrl.size() >= 20 && data.dataUrl.size() <= 280000 &&
+        data.width is number && data.width >= 1 && data.width <= 4000 &&
+        data.height is number && data.height >= 1 && data.height <= 4000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSchedule(data) {
+      return data.keys().hasAll([
+          'title', 'kategorial', 'dateLabel', 'isoDate', 'timeLabel',
+          'location', 'hostFamily', 'preacher', 'liturgist', 'bibleReading',
+          'notes', 'rsvpCount', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'kategorial', 'dateLabel', 'isoDate', 'timeLabel',
+          'location', 'hostFamily', 'preacher', 'liturgist', 'bibleReading',
+          'notes', 'rsvpCount', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        isValidScope(data.kategorial) &&
+        isBoundedString(data, 'dateLabel', 40) &&
+        isBoundedString(data, 'isoDate', 20) &&
+        isBoundedString(data, 'timeLabel', 30) &&
+        isBoundedString(data, 'location', 140) &&
+        isBoundedString(data, 'hostFamily', 100) &&
+        isBoundedString(data, 'preacher', 100) &&
+        isBoundedString(data, 'liturgist', 100) &&
+        isBoundedString(data, 'bibleReading', 120) &&
+        isBoundedString(data, 'notes', 400) &&
+        data.rsvpCount is number && data.rsvpCount >= 0 &&
+        isBoundedString(data, 'createdBy', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRsvp(data) {
+      return data.keys().hasAll(['userId', 'userName', 'kategorial', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'userName', 'kategorial', 'createdAt']) &&
+        isValidId(data.userId) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+        isValidKategorial(data.kategorial) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidGalleryPhoto(data) {
+      return data.keys().hasAll([
+          'title', 'caption', 'kategorial', 'eventDate', 'mediaId',
+          'imageUrl', 'photographerId', 'photographerName', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'caption', 'kategorial', 'eventDate', 'mediaId',
+          'imageUrl', 'photographerId', 'photographerName', 'createdAt'
+        ]) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        isBoundedString(data, 'caption', 400) &&
+        isValidScope(data.kategorial) &&
+        isBoundedString(data, 'eventDate', 40) &&
+        isBoundedString(data, 'mediaId', 128) &&
+        isBoundedString(data, 'imageUrl', 300) &&
+        isValidId(data.photographerId) &&
+        data.photographerName is string && data.photographerName.size() >= 1 && data.photographerName.size() <= 80 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidOffering(data) {
+      return data.keys().hasAll([
+          'donorId', 'donorName', 'isAnonymous', 'fundType', 'amount',
+          'transferDate', 'method', 'receiptMediaId', 'note', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'donorId', 'donorName', 'isAnonymous', 'fundType', 'amount',
+          'transferDate', 'method', 'receiptMediaId', 'note', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.donorId) &&
+        data.donorName is string && data.donorName.size() >= 1 && data.donorName.size() <= 80 &&
+        data.isAnonymous is bool &&
+        data.fundType is string && data.fundType in ['Kebaktian', 'Persepuluhan', 'Diakonia', 'Pembangunan', 'KAKR', 'PERMATA', 'Moria', 'Mamre', 'Saitun'] &&
+        data.amount is number && data.amount > 0 && data.amount <= 1000000000 &&
+        isBoundedString(data, 'transferDate', 20) &&
+        data.method is string && data.method in ['Transfer Bank', 'QRIS'] &&
+        isBoundedString(data, 'receiptMediaId', 128) &&
+        isBoundedString(data, 'note', 300) &&
+        data.status is string && data.status in ['pending', 'verified', 'rejected'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTickerItem(data) {
+      return data.keys().hasAll(['text', 'tag', 'order', 'active', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['text', 'tag', 'order', 'active', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.text is string && data.text.size() >= 2 && data.text.size() <= 280 &&
+        data.tag is string && data.tag in ['Warta', 'Jadwal', 'Doa', 'Ayat', 'Penting'] &&
+        data.order is number && data.order >= 0 && data.order <= 1000 &&
+        data.active is bool &&
+        isBoundedString(data, 'updatedBy', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChurchSettings(data) {
+      return data.keys().hasAll([
+          'tickerSpeed', 'dailyVerse', 'dailyVerseRef',
+          'bankPrimaryName', 'bankPrimaryNumber', 'bankPrimaryHolder',
+          'bankSecondaryName', 'bankSecondaryNumber', 'bankSecondaryHolder',
+          'qrisLabel', 'churchSubtitle', 'seeded', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'tickerSpeed', 'dailyVerse', 'dailyVerseRef',
+          'bankPrimaryName', 'bankPrimaryNumber', 'bankPrimaryHolder',
+          'bankSecondaryName', 'bankSecondaryNumber', 'bankSecondaryHolder',
+          'qrisLabel', 'churchSubtitle', 'seeded', 'updatedAt'
+        ]) &&
+        data.tickerSpeed is string && data.tickerSpeed in ['very-slow', 'slow', 'medium'] &&
+        isBoundedString(data, 'dailyVerse', 280) &&
+        isBoundedString(data, 'dailyVerseRef', 60) &&
+        isBoundedString(data, 'bankPrimaryName', 60) &&
+        isBoundedString(data, 'bankPrimaryNumber', 40) &&
+        isBoundedString(data, 'bankPrimaryHolder', 80) &&
+        isBoundedString(data, 'bankSecondaryName', 60) &&
+        isBoundedString(data, 'bankSecondaryNumber', 40) &&
+        isBoundedString(data, 'bankSecondaryHolder', 80) &&
+        isBoundedString(data, 'qrisLabel', 100) &&
+        isBoundedString(data, 'churchSubtitle', 160) &&
+        data.seeded is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['title', 'body', 'kategorial', 'targetUid', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['title', 'body', 'kategorial', 'targetUid', 'createdBy', 'createdAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 300 &&
+        isValidScope(data.kategorial) &&
+        data.targetUid is string && data.targetUid.size() >= 1 && data.targetUid.size() <= 128 &&
+        isBoundedString(data, 'createdBy', 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll(['userId', 'type', 'summary', 'kategorial', 'refId', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'type', 'summary', 'kategorial', 'refId', 'createdAt']) &&
+        isValidId(data.userId) &&
+        data.type is string && data.type.size() >= 1 && data.type.size() <= 40 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 180 &&
+        isBoundedString(data, 'kategorial', 20) &&
+        isBoundedString(data, 'refId', 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCallContact(data) {
+      return data.keys().hasAll([
+          'name', 'role', 'kategorial', 'phone', 'whatsapp',
+          'hours', 'order', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'role', 'kategorial', 'phone', 'whatsapp',
+          'hours', 'order', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.role is string && data.role.size() >= 2 && data.role.size() <= 80 &&
+        isValidScope(data.kategorial) &&
+        data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 30 &&
+        isBoundedString(data, 'whatsapp', 30) &&
+        isBoundedString(data, 'hours', 80) &&
+        data.order is number && data.order >= 0 && data.order <= 1000 &&
+        isBoundedString(data, 'createdBy', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCallRequest(data) {
+      return data.keys().hasAll([
+          'requesterId', 'requesterName', 'phone', 'topic',
+          'preferredTime', 'notes', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'requesterId', 'requesterName', 'phone', 'topic',
+          'preferredTime', 'notes', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.requesterId) &&
+        data.requesterName is string && data.requesterName.size() >= 2 && data.requesterName.size() <= 80 &&
+        data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 30 &&
+        data.topic is string && data.topic in ['Kunjungan Pastoral', 'Pokok Doa', 'Konseling', 'Informasi Ibadah', 'Administrasi'] &&
+        isBoundedString(data, 'preferredTime', 80) &&
+        isBoundedString(data, 'notes', 400) &&
+        data.status is string && data.status in ['pending', 'contacted', 'completed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---------- Connection Check ----------
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // ---------- Members (Public Directory, No PII) ----------
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && (
+        existing().status == 'approved' || isOwner(memberId) || isAdmin()
+      );
+      allow list: if existing().status == 'approved' || isOwner(memberId) || isAdmin();
+
+      allow create: if isValidId(memberId) && isVerified() && isOwner(memberId) &&
+        isValidMember(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().postsCount == 0 && (
+          (incoming().status == 'pending' && incoming().roleLabel == 'Jemaat') ||
+          isAdmin()
+        );
+
+      allow update: if isValidId(memberId) && isVerified() &&
+        isValidMember(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin manages approval, roleLabel, and moderation
+          isAdmin() ||
+          // Tier 2: Owner updates own profile fields only
+          (isOwner(memberId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'kategorial', 'bio', 'sectorBlock',
+              'avatarData', 'birthMonthDay', 'updatedAt'
+            ])
+          ) ||
+          // Tier 3: Owner increments own postsCount by 1
+          (isOwner(memberId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['postsCount', 'updatedAt']) &&
+            incoming().postsCount == existing().postsCount + 1
+          )
+        );
+
+      allow delete: if isValidId(memberId) && isAdmin();
+
+      // Isolated Private PII Subcollection
+      match /private/{docId} {
+        allow get: if isValidId(memberId) && docId == 'contact' && (isOwner(memberId) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(memberId) && docId == 'contact' && isVerified() && isOwner(memberId) &&
+          isValidPrivateContact(incoming()) &&
+          incoming().uid == request.auth.uid &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(memberId) && docId == 'contact' && isVerified() &&
+          (isOwner(memberId) || isAdmin()) &&
+          isValidPrivateContact(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'fullAddress', 'updatedAt']);
+        allow delete: if isValidId(memberId) && docId == 'contact' && isAdmin();
+      }
+    }
+
+    // ---------- Admins ----------
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isAdmin() &&
+        isValidAdminRecord(incoming()) &&
+        incoming().uid == adminId &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // ---------- Posts & Interactions ----------
+    match /posts/{postId} {
+      allow get: if isValidId(postId) && (existing().visibility == 'public' || isAdmin());
+      allow list: if existing().visibility == 'public' || isAdmin();
+
+      allow create: if isValidId(postId) && isApprovedMember() &&
+        isValidPost(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().likesCount == 0 &&
+        incoming().commentsCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().pinned == false || isAdmin());
+
+      allow update: if isValidId(postId) && isVerified() &&
+        isValidPost(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isOwner(existing().authorId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'body', 'kategorial', 'category', 'updatedAt'
+            ])
+          ) ||
+          (isApprovedMember() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            (incoming().likesCount == existing().likesCount + 1 ||
+             incoming().likesCount == existing().likesCount - 1)
+          ) ||
+          (isApprovedMember() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']) &&
+            incoming().commentsCount == existing().commentsCount + 1
+          )
+        );
+
+      allow delete: if isValidId(postId) && isVerified() && (
+        isOwner(existing().authorId) || isAdmin()
+      );
+
+      match /likes/{likeUserId} {
+        allow get: if isValidId(postId) && isValidId(likeUserId) && isSignedIn() && (isOwner(likeUserId) || isAdmin());
+        allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+        allow create: if isValidId(postId) && isValidId(likeUserId) && isApprovedMember() &&
+          isOwner(likeUserId) &&
+          isValidLike(incoming()) &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/posts/$(postId));
+        allow update: if false;
+        allow delete: if isValidId(postId) && isValidId(likeUserId) && isVerified() &&
+          (isOwner(likeUserId) || isAdmin());
+      }
+
+      match /comments/{commentId} {
+        allow get: if isValidId(postId) && isValidId(commentId) &&
+          (get(/databases/$(database)/documents/posts/$(postId)).data.visibility == 'public' || isAdmin());
+        allow list: if get(/databases/$(database)/documents/posts/$(postId)).data.visibility == 'public' || isAdmin();
+        allow create: if isValidId(postId) && isValidId(commentId) && isApprovedMember() &&
+          isValidComment(incoming()) &&
+          incoming().authorId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/posts/$(postId));
+        allow update: if false;
+        allow delete: if isValidId(postId) && isValidId(commentId) && isVerified() &&
+          (isOwner(existing().authorId) || isAdmin());
+      }
+    }
+
+    // ---------- Uploaded Compressed Media ----------
+    match /media/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if false;
+      allow create: if isValidId(mediaId) && isVerified() &&
+        isValidMedia(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(mediaId) && isVerified() &&
+        (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---------- Worship Schedules ----------
+    match /schedules/{scheduleId} {
+      allow get: if isValidId(scheduleId);
+      allow list: if existing().kategorial in ['UMUM', 'KAKR', 'PERMATA', 'Moria', 'Mamre', 'Saitun'];
+
+      allow create: if isValidId(scheduleId) && isAdmin() &&
+        isValidSchedule(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().rsvpCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(scheduleId) && isVerified() &&
+        isValidSchedule(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (isApprovedMember() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['rsvpCount', 'updatedAt']) &&
+            (incoming().rsvpCount == existing().rsvpCount + 1 ||
+             incoming().rsvpCount == existing().rsvpCount - 1)
+          )
+        );
+
+      allow delete: if isValidId(scheduleId) && isAdmin();
+
+      match /rsvps/{userId} {
+        allow get: if isValidId(scheduleId) && isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+        allow create: if isValidId(scheduleId) && isValidId(userId) && isApprovedMember() &&
+          isOwner(userId) &&
+          isValidRsvp(incoming()) &&
+          incoming().userId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/schedules/$(scheduleId));
+        allow update: if false;
+        allow delete: if isValidId(scheduleId) && isValidId(userId) && isVerified() &&
+          (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // ---------- Activity Gallery ----------
+    match /gallery/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if existing().kategorial in ['UMUM', 'KAKR', 'PERMATA', 'Moria', 'Mamre', 'Saitun'];
+
+      allow create: if isValidId(photoId) && isApprovedMember() &&
+        isValidGalleryPhoto(incoming()) &&
+        incoming().photographerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if isValidId(photoId) && isVerified() &&
+        isValidGalleryPhoto(incoming()) &&
+        incoming().photographerId == existing().photographerId &&
+        incoming().createdAt == existing().createdAt &&
+        (isAdmin() || (isOwner(existing().photographerId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'caption', 'kategorial', 'eventDate'])));
+
+      allow delete: if isValidId(photoId) && isVerified() &&
+        (isOwner(existing().photographerId) || isAdmin());
+    }
+
+    // ---------- Online Offerings (Private Financial Data) ----------
+    match /offerings/{offeringId} {
+      allow get: if isValidId(offeringId) && isSignedIn() &&
+        (existing().donorId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+        (existing().donorId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(offeringId) && isVerified() &&
+        isValidOffering(incoming()) &&
+        incoming().donorId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(offeringId) && isAdmin() &&
+        isValidOffering(incoming()) &&
+        incoming().donorId == existing().donorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'updatedAt']);
+
+      allow delete: if isValidId(offeringId) && isAdmin();
+    }
+
+    // ---------- Running Text Ticker Items ----------
+    match /tickerItems/{itemId} {
+      allow get: if isValidId(itemId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+
+      allow create: if isValidId(itemId) && isAdmin() &&
+        isValidTickerItem(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(itemId) && isAdmin() &&
+        isValidTickerItem(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['text', 'tag', 'order', 'active', 'updatedBy', 'updatedAt']);
+
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // ---------- Church Settings ----------
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'church';
+      allow list: if false;
+      allow create: if isValidId(settingId) && settingId == 'church' && isAdmin() &&
+        isValidChurchSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && settingId == 'church' && isAdmin() &&
+        isValidChurchSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ---------- Notifications ----------
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && (
+        existing().targetUid == 'ALL' ||
+        (isSignedIn() && existing().targetUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().targetUid == 'ALL' ||
+        (isSignedIn() && existing().targetUid == request.auth.uid) ||
+        isAdmin();
+
+      allow create: if isValidId(notifId) && isAdmin() &&
+        isValidNotification(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(notifId) && isAdmin();
+    }
+
+    // ---------- Member Activity History ----------
+    match /activities/{activityId} {
+      allow get: if isValidId(activityId) && isSignedIn() &&
+        (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+        (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(activityId) && isVerified() &&
+        isValidActivity(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(activityId) && isAdmin();
+    }
+
+    // ---------- Pastoral & Kategorial Call Directory ----------
+    match /callContacts/{contactId} {
+      allow get: if isValidId(contactId);
+      allow list: if existing().kategorial in ['UMUM', 'KAKR', 'PERMATA', 'Moria', 'Mamre', 'Saitun'];
+
+      allow create: if isValidId(contactId) && isAdmin() &&
+        isValidCallContact(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(contactId) && isAdmin() &&
+        isValidCallContact(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'role', 'kategorial', 'phone', 'whatsapp', 'hours', 'order', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(contactId) && isAdmin();
+    }
+
+    // ---------- Callback & Pastoral Call Requests (Private PII) ----------
+    match /callRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() &&
+        (existing().requesterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+        (existing().requesterId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(requestId) && isVerified() &&
+        isValidCallRequest(incoming()) &&
+        incoming().requesterId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(requestId) && isAdmin() &&
+        isValidCallRequest(incoming()) &&
+        incoming().requesterId == existing().requesterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']);
+
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+  }
+}

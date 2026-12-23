@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#9B1C22"/>
+  <rect x="28" y="28" width="456" height="456" rx="76" fill="none" stroke="#D4A138" stroke-width="8" opacity="0.85"/>
+  <!-- Geometric Karo diamond motif -->
+  <polygon points="256,64 448,256 256,448 64,256" fill="none" stroke="#191413" stroke-width="18"/>
+  <polygon points="256,92 420,256 256,420 92,256" fill="#FAF8F5"/>
+  <polygon points="256,112 400,256 256,400 112,256" fill="none" stroke="#D4A138" stroke-width="5"/>
+  <!-- Cross -->
+  <rect x="234" y="148" width="44" height="216" rx="6" fill="#191413"/>
+  <rect x="174" y="204" width="164" height="42" rx="6" fill="#191413"/>
+  <!-- Subtle gold center -->
+  <polygon points="256,204 277,225 256,246 235,225" fill="#D4A138"/>
+</svg>

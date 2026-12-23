@@ -1,0 +1,6 @@
+{
+  "name": "GBKP Sektor Nazaret",
+  "description": "Media sosial komunitas jemaat GBKP Sektor Nazaret dengan 5 kategorial (KAKR, PERMATA, Moria, Mamre, Saitun), running text real-time, jadwal ibadah, galeri kegiatan, persembahan online, notifikasi push, profil jemaat, dan dashboard admin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

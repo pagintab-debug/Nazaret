@@ -1,0 +1,351 @@
+{
+  "entities": {
+    "Member": {
+      "title": "Member",
+      "description": "Public church member profile without private contact PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "kategorial": { "type": "string", "enum": ["KAKR", "PERMATA", "Moria", "Mamre", "Saitun"] },
+        "roleLabel": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "bio": { "type": "string", "maxLength": 240 },
+        "sectorBlock": { "type": "string", "maxLength": 80 },
+        "avatarData": { "type": "string", "maxLength": 80000 },
+        "birthMonthDay": { "type": "string", "maxLength": 10 },
+        "postsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "kategorial", "roleLabel", "status", "bio", "sectorBlock", "avatarData", "birthMonthDay", "postsCount", "createdAt", "updatedAt"]
+    },
+    "MemberPrivateContact": {
+      "title": "MemberPrivateContact",
+      "description": "Isolated private PII contact details visible only to the member and admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "fullAddress": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "phone", "fullAddress", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Elevated admin membership record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "grantedBy", "createdAt"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Community feed post across Sektor Nazaret and the 5 Kategorial GBKP.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorAvatar": { "type": "string", "maxLength": 80000 },
+        "authorKategorial": { "type": "string", "enum": ["KAKR", "PERMATA", "Moria", "Mamre", "Saitun"] },
+        "kategorial": { "type": "string", "enum": ["UMUM", "KAKR", "PERMATA", "Moria", "Mamre", "Saitun"] },
+        "category": { "type": "string", "enum": ["Pengumuman", "Kegiatan", "Renungan", "Pokok Doa", "Warta"] },
+        "title": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "mediaId": { "type": "string", "maxLength": 128 },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "pinned": { "type": "boolean" },
+        "likesCount": { "type": "number" },
+        "commentsCount": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "authorAvatar", "authorKategorial", "kategorial", "category", "title", "body", "mediaId", "imageUrl", "pinned", "likesCount", "commentsCount", "visibility", "createdAt", "updatedAt"]
+    },
+    "PostLike": {
+      "title": "PostLike",
+      "description": "Single user like record on a post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Comment or prayer response on a post.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorAvatar": { "type": "string", "maxLength": 80000 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "authorAvatar", "body", "createdAt"]
+    },
+    "Media": {
+      "title": "Media",
+      "description": "Immutable compressed uploaded image asset stored separately from list documents.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp"] },
+        "dataUrl": { "type": "string", "minLength": 20, "maxLength": 280000 },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "mimeType", "dataUrl", "width", "height", "createdAt"]
+    },
+    "Schedule": {
+      "title": "Schedule",
+      "description": "Weekly or special worship schedule item.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "kategorial": { "type": "string", "enum": ["UMUM", "KAKR", "PERMATA", "Moria", "Mamre", "Saitun"] },
+        "dateLabel": { "type": "string", "maxLength": 40 },
+        "isoDate": { "type": "string", "maxLength": 20 },
+        "timeLabel": { "type": "string", "maxLength": 30 },
+        "location": { "type": "string", "maxLength": 140 },
+        "hostFamily": { "type": "string", "maxLength": 100 },
+        "preacher": { "type": "string", "maxLength": 100 },
+        "liturgist": { "type": "string", "maxLength": 100 },
+        "bibleReading": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "rsvpCount": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "kategorial", "dateLabel", "isoDate", "timeLabel", "location", "hostFamily", "preacher", "liturgist", "bibleReading", "notes", "rsvpCount", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ScheduleRsvp": {
+      "title": "ScheduleRsvp",
+      "description": "Member RSVP attendance confirmation for a worship schedule.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "maxLength": 80 },
+        "kategorial": { "type": "string", "enum": ["KAKR", "PERMATA", "Moria", "Mamre", "Saitun"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "kategorial", "createdAt"]
+    },
+    "GalleryPhoto": {
+      "title": "GalleryPhoto",
+      "description": "Curated or member-submitted gallery photo.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "caption": { "type": "string", "maxLength": 400 },
+        "kategorial": { "type": "string", "enum": ["UMUM", "KAKR", "PERMATA", "Moria", "Mamre", "Saitun"] },
+        "eventDate": { "type": "string", "maxLength": 40 },
+        "mediaId": { "type": "string", "maxLength": 128 },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "photographerId": { "type": "string", "maxLength": 128 },
+        "photographerName": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "caption", "kategorial", "eventDate", "mediaId", "imageUrl", "photographerId", "photographerName", "createdAt"]
+    },
+    "Offering": {
+      "title": "Offering",
+      "description": "Online offering confirmation record (private to donor and admins).",
+      "type": "object",
+      "properties": {
+        "donorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "donorName": { "type": "string", "maxLength": 80 },
+        "isAnonymous": { "type": "boolean" },
+        "fundType": { "type": "string", "enum": ["Kebaktian", "Persepuluhan", "Diakonia", "Pembangunan", "KAKR", "PERMATA", "Moria", "Mamre", "Saitun"] },
+        "amount": { "type": "number" },
+        "transferDate": { "type": "string", "maxLength": 20 },
+        "method": { "type": "string", "enum": ["Transfer Bank", "QRIS"] },
+        "receiptMediaId": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "verified", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["donorId", "donorName", "isAnonymous", "fundType", "amount", "transferDate", "method", "receiptMediaId", "note", "status", "createdAt", "updatedAt"]
+    },
+    "TickerItem": {
+      "title": "TickerItem",
+      "description": "Running text announcement item controlled by admin.",
+      "type": "object",
+      "properties": {
+        "text": { "type": "string", "minLength": 2, "maxLength": 280 },
+        "tag": { "type": "string", "enum": ["Warta", "Jadwal", "Doa", "Ayat", "Penting"] },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["text", "tag", "order", "active", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "ChurchSettings": {
+      "title": "ChurchSettings",
+      "description": "Global church configuration including running text speed, bank accounts, and daily verse.",
+      "type": "object",
+      "properties": {
+        "tickerSpeed": { "type": "string", "enum": ["very-slow", "slow", "medium"] },
+        "dailyVerse": { "type": "string", "maxLength": 280 },
+        "dailyVerseRef": { "type": "string", "maxLength": 60 },
+        "bankPrimaryName": { "type": "string", "maxLength": 60 },
+        "bankPrimaryNumber": { "type": "string", "maxLength": 40 },
+        "bankPrimaryHolder": { "type": "string", "maxLength": 80 },
+        "bankSecondaryName": { "type": "string", "maxLength": 60 },
+        "bankSecondaryNumber": { "type": "string", "maxLength": 40 },
+        "bankSecondaryHolder": { "type": "string", "maxLength": 80 },
+        "qrisLabel": { "type": "string", "maxLength": 100 },
+        "churchSubtitle": { "type": "string", "maxLength": 160 },
+        "seeded": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tickerSpeed", "dailyVerse", "dailyVerseRef", "bankPrimaryName", "bankPrimaryNumber", "bankPrimaryHolder", "bankSecondaryName", "bankSecondaryNumber", "bankSecondaryHolder", "qrisLabel", "churchSubtitle", "seeded", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Real-time broadcast or personal notification item.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "kategorial": { "type": "string", "enum": ["UMUM", "KAKR", "PERMATA", "Moria", "Mamre", "Saitun"] },
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "kategorial", "targetUid", "createdBy", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Member activity history entry visible only to that member and admins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "maxLength": 40 },
+        "summary": { "type": "string", "maxLength": 180 },
+        "kategorial": { "type": "string", "maxLength": 20 },
+        "refId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "summary", "kategorial", "refId", "createdAt"]
+    },
+    "CallContact": {
+      "title": "CallContact",
+      "description": "Public pastoral and kategorial phone/WhatsApp call directory entry managed by admins.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "role": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "kategorial": { "type": "string", "enum": ["UMUM", "KAKR", "PERMATA", "Moria", "Mamre", "Saitun"] },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "whatsapp": { "type": "string", "maxLength": 30 },
+        "hours": { "type": "string", "maxLength": 80 },
+        "order": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "role", "kategorial", "phone", "whatsapp", "hours", "order", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CallRequest": {
+      "title": "CallRequest",
+      "description": "Private callback or pastoral call request visible only to requester and admins.",
+      "type": "object",
+      "properties": {
+        "requesterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 30 },
+        "topic": { "type": "string", "enum": ["Kunjungan Pastoral", "Pokok Doa", "Konseling", "Informasi Ibadah", "Administrasi"] },
+        "preferredTime": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "contacted", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requesterId", "requesterName", "phone", "topic", "preferredTime", "notes", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Public church member profiles (no private PII)."
+    },
+    "/members/{memberId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/MemberPrivateContact" },
+      "description": "Private PII contact information per member."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized admin UIDs."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "Community feed posts across Sektor Nazaret and 5 Kategorial."
+    },
+    "/posts/{postId}/likes/{likeUserId}": {
+      "schema": { "$ref": "#/entities/PostLike" },
+      "description": "Post likes subcollection."
+    },
+    "/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Post comments and prayer replies subcollection."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/Media" },
+      "description": "Compressed uploaded photo blobs."
+    },
+    "/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/Schedule" },
+      "description": "Worship schedules."
+    },
+    "/schedules/{scheduleId}/rsvps/{userId}": {
+      "schema": { "$ref": "#/entities/ScheduleRsvp" },
+      "description": "Member RSVP confirmations."
+    },
+    "/gallery/{photoId}": {
+      "schema": { "$ref": "#/entities/GalleryPhoto" },
+      "description": "Activity photo gallery."
+    },
+    "/offerings/{offeringId}": {
+      "schema": { "$ref": "#/entities/Offering" },
+      "description": "Online offering confirmations (private to donor & admin)."
+    },
+    "/tickerItems/{itemId}": {
+      "schema": { "$ref": "#/entities/TickerItem" },
+      "description": "Running text announcement entries."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ChurchSettings" },
+      "description": "Church-wide configuration document."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Real-time notifications (broadcast or user-targeted)."
+    },
+    "/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Per-member activity history logs."
+    },
+    "/callContacts/{contactId}": {
+      "schema": { "$ref": "#/entities/CallContact" },
+      "description": "Public pastoral and kategorial phone/WhatsApp call directory."
+    },
+    "/callRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/CallRequest" },
+      "description": "Private callback requests from members to church leadership."
+    }
+  }
+}
